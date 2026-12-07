@@ -115,14 +115,13 @@ EOF
         echo -n "."
         sleep 2
     done
-    echo " timed out; see: docker logs file-dermaga-test-{ftp,s3,sftp,dav}" >&2
+    echo " timed out; see: docker logs file-dermaga-test-{ftp,s3,sftp,dav,davdigest}" >&2
     exit 1
 }
 
 stop() {
-    # also stops containers started before the rename (gojjira-test-*)
-    docker stop file-dermaga-test-ftp file-dermaga-test-s3 file-dermaga-test-sftp file-dermaga-test-dav file-dermaga-test-davdigest \
-        gojjira-test-ftp gojjira-test-s3 2>/dev/null || true
+    docker stop file-dermaga-test-ftp file-dermaga-test-s3 file-dermaga-test-sftp file-dermaga-test-dav \
+        file-dermaga-test-davdigest 2>/dev/null || true
 }
 
 case "${1:-}" in

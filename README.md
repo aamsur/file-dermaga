@@ -18,11 +18,13 @@
 **Desktop app**
 - Local and remote panes, each with a directory tree and a sortable file list
 - Drag & drop, double‑click to transfer, context menus and keyboard shortcuts
-- Transfer queue with progress, speed, cancel and retry; recursive folder transfers
+- Transfer queue with *Queued*, *Failed* and *Successful* tabs, progress and speed; cancel or retry single transfers or all at once
+- Recursive folder transfers and multi‑file selections, also for folders with many thousands of files
 - When a target exists: ask, overwrite, overwrite if newer / if size differs, **resume**, rename or skip (separately for downloads and uploads)
 - Resume interrupted transfers (downloads on all protocols; uploads over FTP and SFTP), global speed limits, optional preservation of modification times
 - Message log with the full protocol conversation
-- Site Manager with a **Test connection** button and a quick‑connect dropdown in the toolbar
+- Search the files of the current folder, Home button for your local home folder
+- Site Manager with a **Test connection** button, a quick‑connect dropdown in the toolbar and import/export of site lists
 - Passwords and S3 secret keys are stored in the **system keyring** (GNOME Keyring / Secret Service), never in plain text files
 - S3 extras: create buckets, choose storage class and server‑side encryption, generate pre‑signed download links
 - Light and dark theme
@@ -73,7 +75,7 @@ A Rust toolchain ≥ 1.85 is required ([rustup.rs](https://rustup.rs)).
 - **Site Manager** (`Ctrl+S`): save connections, then pick them from the **▾** next to the Site Manager button. Use **Test connection** to check host, TLS, login and the start directory before saving. Tick *Save password / secret key* to keep the secret in the system keyring.
 - **Import / export sites** (Site Manager → *Import…* / *Export…*): import a FileDermaga site list or the Site Manager XML exported by other FTP clients (the format is detected automatically; sites already in the list are not added twice, unsupported protocols are listed with the reason). Export writes all sites either as a FileDermaga site list or as Site Manager XML for other FTP clients. Passwords are only included when you tick the option; such a file is created readable by you only, but the passwords in it are not encrypted.
 - **S3:** choose protocol *S3* in the Site Manager and pick a provider preset (or leave the endpoint empty for AWS). Keys can also come from `~/.aws` profiles or the standard `AWS_*` environment variables.
-- **Transfers:** double‑click a file, drag files between the panes, or use the context menu. Folders are transferred recursively.
+- **Transfers:** double‑click a file, drag files between the panes, or use the context menu. Folders are transferred recursively. The toolbar button *Cancel all transfers* stops the whole queue; right‑click the queue to retry all failed transfers or clear finished ones.
 - **Transfer settings** (menu *Transfer*): what to do when a file already exists, preserving timestamps, speed limits and the number of simultaneous transfers. With *Ask*, a dialog shows both files and lets you apply the choice to the rest of the session.
 - **SFTP extras:** one-time codes and other keyboard-interactive questions are asked in a dialog; host keys can be trusted for the current session only; dropped idle connections reconnect automatically.
 
@@ -83,6 +85,7 @@ A Rust toolchain ≥ 1.85 is required ([rustup.rs](https://rustup.rs)).
 | `F2` | Rename |
 | `Del` | Delete |
 | `Backspace` | Parent directory |
+| `Alt+Home` | Local home folder |
 | `Enter` | Open folder / transfer file |
 | `Ctrl+A` | Select all |
 | `Ctrl+F` | Search the files in the current folder (`Esc` closes, `Enter` jumps to the results) |
@@ -156,11 +159,23 @@ tools/                   local test servers
 ```bash
 cargo test --workspace                 # unit and integration tests
 cargo clippy --workspace --all-targets
-tools/test-servers.sh start            # local FTPS/FTP/S3 servers in Docker for manual testing
+tools/test-servers.sh start            # local FTP/FTPS/SFTP/WebDAV/S3 servers in Docker for manual testing
 tools/test-servers.sh stop
 ```
 
-`tools/test-servers.sh` starts, all with user `test` / password `test123`: FTPS on port 2121, plain FTP on 2122, SFTP on 2222 (also accepts the generated key `~/.cache/file-dermaga-test-servers/id_ed25519`), WebDAV on `http://127.0.0.1:8088/dav/` and `https://127.0.0.1:8443/dav/`, plus an S3 emulator on `http://127.0.0.1:9100`.
+`tools/test-servers.sh` starts the following on `127.0.0.1`, all with user `test` / password `test123`:
+
+| Service | Address |
+|---|---|
+| FTPS (explicit TLS required) | port 2121 |
+| FTP (plain) | port 2122 |
+| SFTP (password or the generated key `~/.cache/file-dermaga-test-servers/id_ed25519`) | port 2222 |
+| SFTP, keyboard-interactive only (like servers with one-time codes) | port 2223 |
+| WebDAV, Basic auth | `http://127.0.0.1:8088/dav/`, `https://127.0.0.1:8443/dav/` |
+| WebDAV, Digest auth only | `http://127.0.0.1:8089/dav/` |
+| S3 emulator (any access/secret key) | `http://127.0.0.1:9100` |
+
+Services whose port is already in use are skipped.
 
 ### Releasing
 

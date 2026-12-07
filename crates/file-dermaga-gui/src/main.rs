@@ -298,9 +298,6 @@ fn split_host(site: &mut Site) {
 // --- OS keyring -------------------------------------------------------------
 
 const KEYRING_SERVICE: &str = "file-dermaga";
-/// Keyring service and config directory used before the project was renamed.
-const LEGACY_KEYRING_SERVICE: &str = "gojjira";
-const LEGACY_CONFIG_DIR: &str = "app.gojjira.client";
 const SECRET_PASSWORD: &str = "password";
 const SECRET_S3: &str = "secret";
 const SECRET_PASSPHRASE: &str = "passphrase";
@@ -313,29 +310,7 @@ fn secret_get(id: &str, kind: &str) -> Option<String> {
     if id.is_empty() {
         return None;
     }
-    if let Ok(v) = keyring_entry(id, kind).and_then(|e| e.get_password()) {
-        return Some(v);
-    }
-    // Move a secret saved under the old name to the new service.
-    let legacy = keyring::Entry::new(LEGACY_KEYRING_SERVICE, &format!("{id}/{kind}")).ok()?;
-    let v = legacy.get_password().ok()?;
-    if secret_set(id, kind, &v).is_ok() {
-        let _ = legacy.delete_credential();
-    }
-    Some(v)
-}
-
-/// Copy the site list saved under the old app name, once.
-fn migrate_legacy_config(app: &AppHandle) {
-    let Ok(new_dir) = app.path().app_config_dir() else { return };
-    let new_file = new_dir.join("sites.json");
-    let Some(old_file) = new_dir.parent().map(|p| p.join(LEGACY_CONFIG_DIR).join("sites.json")) else { return };
-    if new_file.exists() || !old_file.exists() {
-        return;
-    }
-    if std::fs::create_dir_all(&new_dir).is_ok() && std::fs::copy(&old_file, &new_file).is_ok() {
-        eprintln!("Imported saved sites from {}", old_file.display());
-    }
+    keyring_entry(id, kind).and_then(|e| e.get_password()).ok()
 }
 
 fn secret_set(id: &str, kind: &str, value: &str) -> CmdResult<()> {
@@ -346,9 +321,6 @@ fn secret_set(id: &str, kind: &str, value: &str) -> CmdResult<()> {
 
 fn secret_delete(id: &str, kind: &str) {
     if let Ok(e) = keyring_entry(id, kind) {
-        let _ = e.delete_credential();
-    }
-    if let Ok(e) = keyring::Entry::new(LEGACY_KEYRING_SERVICE, &format!("{id}/{kind}")) {
         let _ = e.delete_credential();
     }
 }
@@ -1595,7 +1567,6 @@ fn main() {
             auth_prompts: Mutex::new(HashMap::new()),
         })
         .setup(|_app| {
-            migrate_legacy_config(_app.handle());
             // Development aid: FILE_DERMAGA_GUI_SELFTEST=<file.js> runs a UI test
             // script inside the real webview (debug builds only).
             #[cfg(debug_assertions)]
